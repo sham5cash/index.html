@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>شام كاش - لوحة التحكم</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: Tahoma, sans-serif; }
+  body {
+    background: linear-gradient(135deg, #0a1128 0%, #0d1b3d 60%, #142850 100%);
+    min-height: 100vh; color: #e8eaf6;
+    user-select: none;
+  }
+  header { text-align: center; padding: 25px 15px 10px; }
+  .logo-wrap { display: flex; justify-content: center; margin-bottom: 12px; }
+  .logo {
+    width: 96px; height: 96px; border-radius: 50%; object-fit: cover;
+    border: 3px solid #4da6ff; background: #3b3550;
+    box-shadow: 0 0 20px rgba(77,166,255,0.45);
+  }
+  header h1 { color: #4da6ff; font-size: 2.2rem; letter-spacing: 2px; }
+  header p { color: #b8c4e0; margin-top: 8px; }
+
+  .container {
+    max-width: 480px; margin: 25px auto;
+    background: rgba(20, 30, 60, 0.75);
+    border: 1px solid #2a3a6a; border-radius: 16px;
+    padding: 25px; box-shadow: 0 8px 30px rgba(0,0,0,0.5);
+  }
+  .wide { max-width: 900px; }
+
+  label { display: block; margin: 15px 0 6px; font-weight: 600; color: #4da6ff; }
+  input {
+    width: 100%; padding: 12px; border-radius: 10px;
+    border: 1px solid #5a4d78; background: #3b3550;
+    color: #fff; font-size: 1rem;
+  }
+  input:focus { outline: none; border-color: #4da6ff; box-shadow: 0 0 0 3px rgba(77,166,255,0.25); }
+
+  button {
+    width: 100%; margin-top: 20px; padding: 13px;
+    border: none; border-radius: 10px; background: #4da6ff;
+    color: #0a1128; font-weight: bold; font-size: 1.05rem;
+    cursor: pointer; transition: 0.25s;
+  }
+  button:hover { background: #6fb8ff; transform: translateY(-2px); }
+
+  .msg { margin-top: 15px; padding: 12px; border-radius: 10px; text-align: center; font-weight: 600; display: none; }
+  .msg.success { background: #1e7e34; display: block; }
+  .msg.error { background: #b02a37; display: block; }
+
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+  th, td { padding: 10px; text-align: center; border-bottom: 1px solid #2a3a6a; font-size: .95rem; }
+  th { color: #4da6ff; background: rgba(0,0,0,.35); }
+  .booked { color: #4ade80; font-weight: bold; }
+  .empty { color: #f87171; font-weight: bold; }
+
+  .stats { display: flex; gap: 15px; justify-content: center; margin: 15px 0; flex-wrap: wrap; }
+  .stat { background: rgba(0,0,0,.35); padding: 12px 20px; border-radius: 12px; text-align: center; min-width: 130px; }
+  .stat span { display: block; font-size: 1.4rem; color: #4da6ff; font-weight: bold; }
+
+  .logout { background: #b02a37; color: #fff; width: auto; padding: 8px 18px; margin-top: 15px; }
+  .logout:hover { background: #d13a48; }
+</style>
+</head>
+<body>
+
+<div id="loginPage">
+  <header>
+    <div class="logo-wrap">
+      <img src="logo.png" alt="شام كاش" class="logo" onerror="this.style.display='none'">
+    </div>
+    <h1>شام كاش</h1>
+    <p>لوحة تحكم صاحب الموقع</p>
+  </header>
+  <div class="container">
+    <label>اسم المستخدم</label>
+    <input id="adminUser" placeholder="admin">
+    <label>كلمة المرور</label>
+    <input id="adminPass" type="password" placeholder="••••••">
+    <button onclick="login()">دخول</button>
+    <div class="msg" id="loginMsg"></div>
+  </div>
+</div>
+
+<div id="adminPage" style="display:none;">
+  <header>
+    <div class="logo-wrap">
+      <img src="logo.png" alt="شام كاش" class="logo" onerror="this.style.display='none'">
+    </div>
+    <h1>شام كاش</h1>
+    <p>لوحة إدارة الحجوزات</p>
+  </header>
+  <div class="container wide">
+    <div class="stats">
+      <div class="stat">محجوز <span id="statBooked">0</span></div>
+      <div class="stat">متبقّي <span id="statRemaining">1000</span></div>
+    </div>
+    <table><thead>
+      <tr><th>رقم الحجز</th><th>الاسم الكامل</th><th>رقم الهاتف</th><th>الحالة</th></tr>
+    </thead><tbody id="tbody"></tbody></table>
+    <button class="logout" onclick="logout()">تسجيل الخروج</button>
+  </div>
+</div>
+
+<script>
+const _u = atob("YWRtaW4=");
+const _p = atob("c2hhbWNhc2gyMDI0");
+const KEY = "shamcash_bookings";
+const MAX = 1000;
+let _logged = false;
+
+document.addEventListener("contextmenu", e => e.preventDefault());
+document.addEventListener("keydown", e => {
+  if (e.key === "F12" || (e.ctrlKey && ["u","s","c"].includes(e.key.toLowerCase()))) {
+    e.preventDefault();
+  }
+});
+
+const getBookings = () => JSON.parse(localStorage.getItem(KEY) || "{}");
+
+function login() {
+  const u = document.getElementById("adminUser").value.trim();
+  const p = document.getElementById("adminPass").value;
+  const m = document.getElementById("loginMsg");
+  if (u === _u && p === _p) {
+    _logged = true;
+    m.className = "msg success"; m.textContent = "تم الدخول ✅";
+    setTimeout(() => {
+      document.getElementById("loginPage").style.display = "none";
+      document.getElementById("adminPage").style.display = "block";
+      renderTable();
+    }, 300);
+  } else {
+    m.className = "msg error"; m.textContent = "بيانات غير صحيحة ❌";
+  }
+}
+
+function logout() {
+  _logged = false;
+  document.getElementById("adminPage").style.display = "none";
+  document.getElementById("loginPage").style.display = "block";
+  document.getElementById("adminUser").value = "";
+  document.getElementById("adminPass").value = "";
+  document.getElementById("loginMsg").className = "msg";
+}
+
+function renderTable() {
+  if (!_logged) return;
+  const data = getBookings();
+  const tbody = document.getElementById("tbody");
+  tbody.innerHTML = "";
+  let booked = 0;
+
+  for (let i = 1; i <= MAX; i++) {
+    const b = data[i];
+    if (b) booked++;
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>${i}</td>
+      <td>${b ? b.name : "-"}</td>
+      <td>${b ? b.phone : "-"}</td>
+      <td class="${b ? "booked" : "empty"}">${b ? "محجوز ✅" : "غير محجوز ❌"}</td>`;
+    tbody.appendChild(tr);
+  }
+  document.getElementById("statBooked").textContent = booked;
+  document.getElementById("statRemaining").textContent = MAX - booked;
+}
+</script>
+</body>
+</html>
